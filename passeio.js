@@ -34,7 +34,7 @@ window.Passeio = function (cv, hud, onload) {
       M.customProgramCacheKey = () => m.m === 'chrome' || m.m === 'brass' ? 'metal' : 'fosco';
     }
     M.color.setRGB(...(P.c || [1, 1, 1]), T.SRGBColorSpace); M.roughness = P.r ?? .5; M.metalness = P.m || 0;
-    const im = P.tex ? IMG[P.tex] : null; if (!!M.map !== !!im) M.needsUpdate = true; M.map = im;
+    const im = (P.tex && IMG[P.tex]) || null; if (!!M.map !== !!im) M.needsUpdate = true; M.map = im;
     if (im && /oak|walnut|tile/.test(P.tex)) { im.wrapS = im.wrapT = T.RepeatWrapping; im.repeat.setScalar(1 / P.s); }
     if (P.bump && !M.bumpMap) { const b = IMG[P.bump].clone(); b.wrapS = b.wrapT = T.RepeatWrapping; b.repeat.setScalar(1 / P.s); b.needsUpdate = true; M.bumpMap = b; M.bumpScale = P.b * 2.2; }
     M.lightMap = LM[st][m.a]; M.lightMapIntensity = Math.PI * VS.luz[st].M[m.a]; M.envMap = LM[st].e; M.envMapIntensity = VS.luz[st].E * (P.m ? 2.1 : 1.1); return M;
@@ -52,7 +52,7 @@ window.Passeio = function (cv, hud, onload) {
     for (let i = 0; i < p.count; i++) if (n.getY(i) > .5 && p.getY(i) > y - .0005) P.push([p.getX(i), p.getZ(i), u.getX(i), u.getY(i)]);
     let a = P[0], c = P[0], e = P[0]; for (const q of P) { if (q[0] - q[1] < a[0] - a[1]) a = q; if (q[0] > c[0] || (q[0] === c[0] && q[1] < c[1])) c = q; if (q[0] + q[1] < e[0] + e[1]) e = q; }
     const s = (A, B, C) => { const d = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); return [2, 3].map(k => { const fx = ((B[k] - A[k]) * (C[1] - A[1]) - (C[k] - A[k]) * (B[1] - A[1])) / d, fz = ((C[k] - A[k]) * (B[0] - A[0]) - (B[k] - A[k]) * (C[0] - A[0])) / d; return new T.Vector3(fx, fz, A[k] - fx * A[0] - fz * A[1]); }); }, [lu, lv] = s(a, c, e);
-    const N = matchMedia('(pointer:coarse)').matches ? 16 : 26, w = b.max.x - b.min.x, h = b.max.z - b.min.z, pl = new T.PlaneGeometry(w, h, 24, 24).rotateX(-Math.PI / 2); pl.translate((b.min.x + b.max.x) / 2, y, (b.min.z + b.max.z) / 2);
+    const N = FONE ? 16 : 26, w = b.max.x - b.min.x, h = b.max.z - b.min.z, pl = new T.PlaneGeometry(w, h, 24, 24).rotateX(-Math.PI / 2); pl.translate((b.min.x + b.max.x) / 2, y, (b.min.z + b.max.z) / 2);
     const ig = new T.InstancedBufferGeometry(); ig.index = pl.index; ig.attributes.position = pl.attributes.position; ig.setAttribute('cam', new T.InstancedBufferAttribute(Float32Array.from({ length: N }, (_, i) => i / (N - 1)), 1)); ig.instanceCount = N;
     const M = new T.ShaderMaterial({ alphaToCoverage: true, uniforms: { fio: { value: fio }, lm: { value: null }, mul: { value: 1 }, cor: { value: new T.Color() }, lu: { value: lu }, lv: { value: lv }, mi: { value: new T.Vector2(b.min.x, b.min.z) }, ma: { value: new T.Vector2(b.max.x, b.max.z) } },
       vertexShader: 'attribute float cam; varying float k; varying vec2 q; void main(){ k=cam; vec3 p=position; p.y+=cam*.036-.004; q=p.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
@@ -74,6 +74,7 @@ window.Passeio = function (cv, hud, onload) {
   async function monta(l, id) {
     const eu = ++pedido, k = l + '_' + id; await cena(l);
     if (!LM[k]) { const r = await fetch(`a/luz_${k}.json`); if (!r.ok) throw Error('luz ' + r.status); const j = await r.json(), [a, b, e] = await Promise.all(['a', 'b', 'e'].map(q => load(j[q]))); a.channel = b.channel = 1; a.anisotropy = b.anisotropy = 4; e.mapping = T.EquirectangularReflectionMapping; LM[k] ||= { a, b, e: pm.fromEquirectangular(e).texture }; }
+    const falta = [...new Set(Object.entries(VS.mat[id]).filter(q => !VS.luz[k].hide.includes(q[0])).map(q => q[1].tex).filter(q => q && !IMG[q]))]; if (falta.length) (await Promise.all(falta.map(q => load(`a/${q}.jpg`)))).forEach((t, i) => IMG[falta[i]] = t);
     if (eu !== pedido) return; const nova = lay !== l; lay = l; cur = id; LM[k].t = performance.now(); const s = VS.luz[k], mt = VS.mat[id];
     for (const o of C[l].G) o.material = mat(o.userData, mt[o.userData.m], k);
     for (const x of C[l].shags) { const u = x.material.uniforms; u.lm.value = LM[k].a; u.mul.value = s.M.a; u.cor.value.setRGB(...mt[x.userData.m].c, T.SRGBColorSpace); }
